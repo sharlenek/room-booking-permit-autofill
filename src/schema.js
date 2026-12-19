@@ -13,18 +13,21 @@ var UFRA_SCHEMA = (function () {
     orgWebsite:     ['organization website', 'website', 'web address', 'url'],
     orgAddress:     ['organization address', 'mailing address', 'street address', 'address'],
     department:     ['department', 'college', 'unit', 'academic department'],
+    // GatorConnect's "Name of USSO Sponsoring Department": the university
+    // department an organization registers under, not its advisor.
+    sponsorDept:    ['sponsoring department', 'usso sponsoring department', 'sponsor department', 'usso department'],
 
     contactName:    ['contact name', '=1st contact', 'requester name', 'your name', 'full name', 'name of requester', 'primary contact', 'event contact', 'requested by', 'submitted by'],
     contactEmail:   ['contact email', 'requester email', 'your email', 'email address', 'email', 'e-mail'],
     // GatorConnect wants the submitter's own UF address, apart from the
     // organization's contact email. Its "(UF email)" hint is a parenthetical.
     ufEmail:        ['uf email', 'ufl email', 'submitter email', 'event submitter email', 'event submitter email address'],
-    contactPhone:   ['contact phone', 'requester phone', 'your phone', 'phone number', 'phone', 'telephone', 'cell', 'mobile'],
+    contactPhone:   ['contact phone', 'requester phone', 'your phone', 'phone number', 'phone', 'telephone', 'cell', 'mobile', 'submitter phone', 'event submitter phone number'],
     contactTitle:   ['contact title', 'position', 'role', 'title in organization'],
     ufid:           ['ufid', 'uf id', 'student id', 'gatorlink id number', 'university id'],
     gatorlink:      ['gatorlink', 'gatorlink username', 'username'],
 
-    advisorName:    ['advisor name', 'faculty advisor', 'advisor', 'faculty advisor name', 'supervisor name', 'sponsor name'],
+    advisorName:    ['advisor name', 'faculty advisor', 'advisor', 'faculty advisor name', 'supervisor name', 'sponsor name', 'advisor first and last name'],
     advisorEmail:   ['advisor email', 'faculty advisor email', 'supervisor email', 'sponsor email'],
     advisorPhone:   ['advisor phone', 'faculty advisor phone', 'supervisor phone'],
 
@@ -57,7 +60,9 @@ var UFRA_SCHEMA = (function () {
     chartfield:     ['chartfield', 'chartfield number', 'chartfield string', 'account number', 'department id'],
     amplifiedSound: ['amplified sound', 'sound amplification', 'speakers', 'will amplified sound be used'],
     security:       ['security', 'security needed', 'ufpd', 'police'],
-    coSponsors:     ['co-sponsors', 'cosponsor', 'partnering organizations', 'collaborating organizations']
+    // "If you are collaborating with other organizations ... list each
+    // group's name" names the partners, not the requesting organization.
+    coSponsors:     ['co-sponsors', 'cosponsor', 'partnering organizations', 'collaborating organizations', 'collaborating with', 'other organizations']
   };
 
   /* Words that make a label refer to a *different* person or slot than the

@@ -494,6 +494,19 @@ var UFRA_FILL = (function (S, M, A, F) {
     return (el.type === 'checkbox' || el.type === 'radio') ? String(el.checked) : String(el.value);
   }
 
+  /* Another box in the same list is ticked. */
+  function siblingTicked(el) {
+    // The list: the nearest wrapper holding more than this one box.
+    var list = el.parentElement;
+    while (list && list !== el.ownerDocument.body && list.querySelectorAll('input[type="checkbox"]').length < 2) {
+      list = list.parentElement;
+    }
+    if (!list) return false;
+    return Array.prototype.some.call(list.querySelectorAll('input[type="checkbox"]'), function (c) {
+      return c !== el && c.checked;
+    });
+  }
+
   /* Fill one control. Returns its outcome {status, label, from, value}. */
   function fillOne(el, fields, rules) {
     var candidates = labelCandidates(el);
@@ -507,11 +520,22 @@ var UFRA_FILL = (function (S, M, A, F) {
       match = A.forMenu(promptsFor(el), rules);
       standing = !!match;
     }
+    if (el.type === 'radio' && !yesNo) {
+      // "What is the status of your space reservation request?" -- picked
+      // by a standing answer naming the option.
+      match = A.forMenu(promptsFor(el), rules);
+      standing = !!match;
+    }
     if (el.type === 'checkbox') {
       // A checkbox is judged by its own label only: GatorConnect puts the
       // first option's text beside every other option.
-      match = A.checkbox(optionLabel(el), rules);
+      match = A.checkbox(optionLabel(el), rules, fields);
       standing = !!match;
+      // "None of the above" only when nothing else in its list is ticked.
+      if (match && A.isNoneLabel(optionLabel(el)) && siblingTicked(el)) {
+        return { el: el, status: 'skipped', label: candidates[0] || '(unlabelled)',
+                 note: 'another option in this list is ticked' };
+      }
     }
     for (var i = 0; i < candidates.length && !match; i++) {
       match = M.findValue(candidates[i], fields);
@@ -632,7 +656,7 @@ var UFRA_FILL = (function (S, M, A, F) {
         isFillable: isFillable,
         optionLabel: optionLabel,
         tick: tick,
-        answerCheckbox: function (el) { return A.checkbox(optionLabel(el), rules); },
+        answerCheckbox: function (el) { return A.checkbox(optionLabel(el), rules, fields); },
         findValue: function (prompt) { return M.findValue(prompt, fields); },
         waitFor: function (test) { return waitFor(test, wait); }
       });

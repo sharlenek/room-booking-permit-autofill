@@ -79,8 +79,12 @@ var UFRA_ANSWERS = (function (S) {
        none at all      -> an agreement to tick (checked: the user cannot
                            see what it agrees to from the report)
        a standing answer for that label ("organization members")
-       "No" / "None"    -> ticked when the form's default answer is No */
-  function checkbox(ownLabel, rules) {
+       "No" / "None" / "None of the above"
+                        -> ticked when the form's default answer is No
+     "Attendance ~250 or more" is ticked from the event's own headcount. */
+  var NONE_LABEL = /^(no|none|none of the above)$/i;
+
+  function checkbox(ownLabel, rules, fields) {
     if (!String(ownLabel || '').trim()) {
       return { value: 'Yes', label: 'agreement checkbox', confidence: 'uncertain' };
     }
@@ -89,13 +93,19 @@ var UFRA_ANSWERS = (function (S) {
     if (/^i (have read|agree|acknowledge|understand|accept|am aware)\b/i.test(ownLabel.trim())) {
       return { value: 'Yes', label: 'acknowledgement', confidence: 'confident' };
     }
+    var counted = fromThreshold(ownLabel, fields);
+    if (counted) return counted;
     var hit = fromRules(ownLabel, rules);
     if (hit) return hit;
     var fallback = (rules || []).find(function (r) { return r.phrase === '*'; });
-    if (fallback && /^(no|none)$/i.test(ownLabel.trim()) && /^no$/i.test(fallback.answer)) {
+    if (fallback && isNoneLabel(ownLabel) && /^no$/i.test(fallback.answer)) {
       return { value: 'Yes', label: 'answers.csv: default', confidence: 'confident' };
     }
     return null;
+  }
+
+  function isNoneLabel(label) {
+    return NONE_LABEL.test(String(label || '').trim());
   }
 
   /* A menu that is not Yes/No, by a standing answer only. */
@@ -107,7 +117,7 @@ var UFRA_ANSWERS = (function (S) {
     return null;
   }
 
-  return { forMenu: forMenu, checkbox: checkbox, fromCsvRows: fromCsvRows, rulesFrom: rulesFrom, answer: answer, isAcknowledgement: isAcknowledgement };
+  return { forMenu: forMenu, checkbox: checkbox, isNoneLabel: isNoneLabel, fromCsvRows: fromCsvRows, rulesFrom: rulesFrom, answer: answer, isAcknowledgement: isAcknowledgement };
 })(typeof UFRA_SCHEMA !== 'undefined' ? UFRA_SCHEMA : require('./schema.js'));
 
 if (typeof module !== 'undefined') module.exports = UFRA_ANSWERS;

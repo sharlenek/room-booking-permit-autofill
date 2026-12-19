@@ -80,6 +80,15 @@ for (const label of ['Additional notes', 'Comments', 'Contact Name', 'Organizati
   check('left blank: ' + label, !m, m ? `<- ${m.label} = ${m.value}` : '');
 }
 
+// The collaborators column names partner groups, not the requesting one.
+const collab = ROW.toFields(headers, ROW1.split(T).map((v, i) => i === 7 ? 'SASE PCR, SASE SWEET' : v), {})
+  .concat([{ label: 'Organization Name', value: 'Society of Asian Scientists and Engineers', canon: 'orgName' }]);
+for (const label of ['Groups', 'Provide the registered student organization name as it appears on Gator Connect (no acronyms)']) {
+  const m = MATCH.findValue(label, collab);
+  check('org name, not collaborators: ' + label.slice(0, 30), m && m.value === 'Society of Asian Scientists and Engineers',
+    m ? `<- ${m.label} = ${m.value}` : 'BLANK');
+}
+
 const split = (v) => JSON.stringify(ROW.splitDateTimeRange(v));
 check('range with lone meridiem', split('6 - 8pm') === '{"date":null,"start":"6pm","end":"8pm"}', split('6 - 8pm'));
 check('plain text is not a range', ROW.splitDateTimeRange('Grand Ballroom') === null);

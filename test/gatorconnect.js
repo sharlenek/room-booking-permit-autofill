@@ -291,6 +291,80 @@ const val = (doc, name) => doc.querySelector(`[name="${name}"]`).value;
   check('page 4: submitter phone', doc.getElementById('answerTextBox-50300259-free').value, '8134827254');
   check('page 4: submitter UF email', doc.getElementById('answerTextBox-50300260-free').value, 'skho1@ufl.edu');
 
+  // The permit pages after GatorConnect's redesign: contact details, which
+  // office reserved the space, who is invited, risk factors, food. Each
+  // checkbox list puts its first option's text beside every option.
+  const text = (id, q, ta) => `<div class="form-group"><label for="answerTextBox-${id}-free">${q}</label>` +
+    (ta ? `<textarea id="answerTextBox-${id}-free" name="pageResponse.Responses[fta${id}].FreeText"></textarea>`
+        : `<input type="text" id="answerTextBox-${id}-free" name="pageResponse.Responses[fta${id}].FreeText">`) + '</div>';
+  const boxes = (q, opts) => `<fieldset class="fieldset__section"><div class="form-group required"><p>${q}</p><div class="group-set">` +
+    opts.map(([id, t]) => `<div class="checkbox"><label for="${id}"><input type="checkbox" id="${id}" name="pageResponse.Responses[cb${id}].AnswerId">${t}</label></div>`).join('') +
+    '</div></div></fieldset>';
+  const radios = (g, q, opts) => `<div class="form-group required"><p>${q} required</p>` +
+    opts.map(([id, t]) => `<label><input type="radio" id="${id}" name="pageResponse.Responses[rb${g}].AnswerId" value="${id}">${t}</label>`).join('') + '</div>';
+  const PERMIT = text(1, 'Event submitter phone number (xxx-xxx-xxxx)') + text(2, 'Event submitter email address (UF email)') +
+    text(3, 'Name of USSO Sponsoring Department (Department/unit listed in most recent registration)') +
+    text(4, 'Advisor First and Last name (As listed in the UF directory)') +
+    boxes('Where is your space reserved?', [['cab', 'Community and Belonging (Institutes, Fishbowl, &amp; Connections Suite)'],
+      ['ru', 'Reitz Union Office of Event Services (Reitz Union meeting rooms, Ballrooms, Amphitheater, Plaza)'],
+      ['ruGame', 'Reitz Union Game Room'], ['reg', "Registrar's Office (Academic Classroom spaces i.e. Turlington Hall)"], ['nl', 'Not Listed']]) +
+    radios('status', 'What is the status of your space reservation request?', [['conf', 'Submitted, confirmed'], ['pend', 'Submitted, pending']]) +
+    boxes('Who is invited?', [['org', 'Org Members'], ['stu', 'UF Students'], ['pub', 'General Public (Individuals not connect to UF)']]) +
+    text(5, 'What is your expected attendance?') +
+    boxes('Does your event include', [['food', 'Food AND/OR Beverages (any items provided by the org to be consumed during event.)'],
+      ['spk', 'Guest speaker (i.e. panelist, presentation, moderator, etc)'], ['none1', 'None of the above']]) +
+    radios('fee', 'Do attendees have to pay a fee for any portion of this event? (entrance, activities, food,', [['feey', 'Yes'], ['feen', 'No']]) +
+    boxes('Does your event include', [['famous', 'A well-known individual'], ['big', 'Attendance ~250 or more'], ['none2', 'None of the Above']]) +
+    radios('eat', 'Will there be food at this event?', [['eaty', 'Yes'], ['eatn', 'No']]) +
+    radios('drink', 'Will there be beverages at this event?', [['drinky', 'Yes'], ['drinkn', 'No']]);
+  const permit = async (attendance, room) => {
+    const dom = new JSDOM(`<form><div class="stepForm">${PERMIT}</div></form>`, { pretendToBeVisual: true,
+      url: 'https://gatorconnect.ufl.edu/submitter/organization/ufsase/eventsubmission/additionalinfo/14833984' });
+    Object.assign(global, { window: dom.window, document: dom.window.document,
+      getComputedStyle: dom.window.getComputedStyle, Event: dom.window.Event, CSS: dom.window.CSS });
+    dom.window.Element.prototype.getClientRects = () => [{ width: 10, height: 10 }];
+    const { FILL, ROW, MATCH } = load();
+    const ANSWERS = require('../src/answers.js');
+    const CSV = require('../src/csv.js');
+    const answers = ANSWERS.fromCsvRows(CSV.parse(require('fs').readFileSync(__dirname + '/../data/answers.csv', 'utf8')));
+    const org = [['Contact Email', 'club@gmail.com'], ['Phone Number', '352-555-0100'], ['UF Email', 'me@ufl.edu'],
+      ['Faculty Advisor', 'Dr. Elena Reyes'], ['Sponsoring Department', 'Engineering Student Services']]
+      .map(([label, value]) => { const hit = MATCH.headerToCanon(label); return { label, value, canon: hit ? hit.canon : null }; });
+    const values = ['GBM', attendance, '09/22/2026, 6:00pm - 8:00pm', room, 'Meeting.', ''];
+    await FILL.run([...ROW.toFields(HEADERS, values, {}), ...org], answers, { schedule: ROW.schedule(HEADERS, values), settleWait: 200 });
+    return dom.window.document;
+  };
+  doc = await permit('80', 'Reitz 2365');
+  const on = (id) => doc.getElementById(id).checked;
+  const answer = (n) => doc.getElementById(`answerTextBox-${n}-free`);
+  check('permit: submitter phone', answer(1).value, '352-555-0100');
+  check('permit: phone not flagged', answer(1).classList.contains('ufra-review'), false);
+  check('permit: UF email', answer(2).value, 'me@ufl.edu');
+  check('permit: sponsoring department', answer(3).value, 'Engineering Student Services');
+  check('permit: advisor', answer(4).value, 'Dr. Elena Reyes');
+  check('permit: Reitz room -> Reitz office', on('ru'), true);
+  check('permit: Reitz office outlined', doc.getElementById('ru').classList.contains('ufra-review'), true);
+  check('permit: Registrar left', on('reg'), false);
+  check('permit: Game Room left', on('ruGame'), false);
+  check('permit: reservation confirmed', on('conf'), true);
+  check('permit: audience Org Members', on('org'), true);
+  check('permit: audience UF Students left', on('stu'), false);
+  check('permit: attendance', answer(5).value, '80');
+  check('permit: features: None of the above', on('none1'), true);
+  check('permit: features: food left', on('food'), false);
+  check('permit: no fee', on('feen'), true);
+  check('permit: 80 -> 250+ left', on('big'), false);
+  check('permit: risks: None of the Above', on('none2'), true);
+  check('permit: no food', on('eatn'), true);
+  check('permit: no beverages', on('drinkn'), true);
+  doc = await permit('300', 'TUR-L005');
+  check('permit: classroom -> Registrar office', on('reg'), true);
+  check('permit: classroom: Reitz left', on('ru'), false);
+  check('permit: 300 -> 250+ ticked', on('big'), true);
+  check('permit: 250+ ticked -> None left', on('none2'), false);
+  doc = await permit('80', '(1) TUR-L005\n(2) Reitz 2365');
+  check('permit: wish list -> no office', on('reg') || on('ru'), false);
+
   console.log(failures ? `\n${failures} failure(s)` : '\nall GatorConnect checks pass');
   process.exitCode = failures ? 1 : 0;
 })();

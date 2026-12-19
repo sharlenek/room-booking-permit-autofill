@@ -234,7 +234,52 @@ var UFRA_FORMS = (function () {
       }
     }
 
+    // 4. Which office the space was reserved with, from the room.
+    var office = gcSpaceOffice(ctx, (schedule && schedule.sessions) || [], room);
+    if (office) out.push(office);
+
     return out;
+  }
+
+  /* "Reitz 2365", "Grand Ballroom" -> Reitz Union Office of Event Services;
+     "TUR-L005", "LEIGH 0104", "Little Hall 0205" -> Registrar's Office. */
+  var REITZ_PLACE = /\breitz\b|\bru\b|ballroom|amphitheat|\bunion\b/i;
+  var REGISTRAR_PLACE = /\b(turl?|turlington|lit|little hall|mat|matherly|leigh|weil|mcc[ab]?|mccarty|weim(er)?|npb|new physics|cse|computer sciences)\b/i;
+  var OFFICE_BOX = { reitz: /^reitz union office of event services\b/i, registrar: /^registrar['’]s office\b/i };
+
+  function officeOf(place) {
+    if (REITZ_PLACE.test(place)) return 'reitz';
+    if (REGISTRAR_PLACE.test(place)) return 'registrar';
+    return null;
+  }
+
+  function gcSpaceOffice(ctx, sessions, room) {
+    var doc = ctx.document;
+    var boxes = Array.prototype.filter.call(doc.querySelectorAll('input[type="checkbox"]'), ctx.isFillable);
+    var target = {};
+    boxes.forEach(function (b) {
+      var label = ctx.optionLabel(b);
+      Object.keys(OFFICE_BOX).forEach(function (k) { if (OFFICE_BOX[k].test(label)) target[k] = b; });
+    });
+    if (!target.reitz && !target.registrar) return null;
+
+    // A booked room beats a requested one; a wish list of rooms says nothing.
+    var booked = sessions.map(function (s) { return s.place; }).filter(Boolean);
+    var places = booked.length ? booked : (room && !isRoomList(room.value) ? [room.value] : []);
+    var from = booked.length ? 'Finalized Information' : (room && room.label);
+    var offices = places.map(officeOf).filter(function (o, i, all) { return o && all.indexOf(o) === i; });
+    if (offices.length !== 1 || !target[offices[0]]) return null;
+
+    var box = target[offices[0]];
+    var label = ctx.optionLabel(box);
+    // A list the user has already answered is theirs.
+    if (boxes.some(function (b) { return b.checked && b.closest('fieldset') === box.closest('fieldset'); })) {
+      return { el: box, status: box.checked ? 'prefilled' : 'skipped', label: label,
+               note: box.checked ? undefined : 'another office is already ticked' };
+    }
+    ctx.tick(box);
+    ctx.highlight(box, 'from "' + from + '" (' + places.join(', ') + ')');
+    return { el: box, status: 'review', label: label, from: from, value: 'checked' };
   }
 
   /* ---------- EMS "1 Rooms": date and times of a new booking ---------- */
